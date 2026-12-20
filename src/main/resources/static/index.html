@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campus Navigator</title>
+<meta name="claude:search" content="Campus Navigator is an interactive campus directory and wayfinder. Search buildings, blocks, classrooms, labs and lecturer staffrooms, view an SVG campus map, filter by floor and type, save favourites, and get step-by-step walking directions with distance estimates. Uses sample data.">
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--tx:#1b231e;--mu:#667069;--ac:#1f7a5a;--ac2:#e8a33d;--bd:#dce1da;--mapbg:#eaf0e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121613;--card:#1c221e;--tx:#e8ece9;--mu:#9aa49d;--ac:#4cc79a;--ac2:#f0b85a;--bd:#2b332e;--mapbg:#182019}}
+:root[data-theme="dark"]{--bg:#121613;--card:#1c221e;--tx:#e8ece9;--mu:#9aa49d;--ac:#4cc79a;--ac2:#f0b85a;--bd:#2b332e;--mapbg:#182019}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:0 auto;padding:18px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:1.6rem}.s{margin:2px 0 14px;color:var(--mu)}
+button{font:inherit;color:inherit;cursor:pointer}
+.ic{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:6px 12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:1.3rem;color:var(--ac)}.stat span{font-size:.78rem;color:var(--mu)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+input,select{padding:11px 13px;font:inherit;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)}
+#q{flex:1;min-width:200px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{padding:5px 14px;border:1px solid var(--bd);border-radius:20px;background:var(--card);font-size:.9rem}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+.mapbox{background:var(--mapbg);border:1px solid var(--bd);border-radius:14px;padding:6px;position:sticky;top:8px}
+svg{width:100%;height:auto;display:block}
+.bk{fill:var(--card);stroke:var(--bd);stroke-width:2;cursor:pointer}.bk:hover{stroke:var(--ac)}
+.bk.on{fill:color-mix(in srgb,var(--ac) 22%,var(--card));stroke:var(--ac);stroke-width:3}
+.bk.hl{stroke:var(--ac2);stroke-width:4}
+.lb{fill:var(--tx);font:600 15px system-ui;pointer-events:none}.lb2{fill:var(--mu);font:12px system-ui;pointer-events:none}
+.path{stroke:var(--ac2);stroke-width:4;fill:none;stroke-dasharray:8 6;animation:d 1s linear infinite}
+@keyframes d{to{stroke-dashoffset:-14}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:11px 13px;margin-bottom:9px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.card:hover{border-color:var(--ac)}.card h3{margin:0;font-size:1rem}.m{color:var(--mu);font-size:.86rem}
+.tag{display:inline-block;font-size:.72rem;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac);margin-right:6px}
+mark{background:color-mix(in srgb,var(--ac2) 45%,transparent);color:inherit;border-radius:3px}
+.star{background:none;border:0;font-size:1.3rem;color:var(--mu)}.star.on{color:var(--ac2)}
+#det{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#det.show{display:flex}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow:auto}
+.sheet h2{margin:0}.steps{padding-left:20px;margin:8px 0}.steps li{margin-bottom:4px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.pri{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:9px 16px}
+</style></head><body><main>
+<header><div><h1>🏫 BMSCE Campus Navigator</h1><p class="s">CSE faculty from the official BMSCE page · staffroom numbers are placeholders, tap a lecturer to edit</p></div>
+<button class="ic" id="th" aria-label="Toggle theme">🌓</button></header>
+<div class="stats" id="stats"></div>
+<div class="bar"><input id="q" placeholder="Search room, lecturer, department…  (press / )" aria-label="Search">
+<select id="fl" aria-label="Floor"></select></div>
+<div class="chips" id="chips"></div>
+<div class="grid"><div class="mapbox"><svg id="map" viewBox="0 0 600 340" role="img" aria-label="Campus map"></svg></div>
+<div><div id="out"></div></div></div>
+<div id="det"><div class="sheet" id="sheet"></div></div>
+<script>
+const B={A:"CSE Department Block",B:"Engineering Block",C:"Library & Seminar Block",D:"Canteen & Sports"};
+const BOX={A:[40,40,170,100],B:[390,40,170,100],C:[215,170,170,80],D:[40,200,130,70]};
+const GATE=[300,320];
+const ENT={A:[125,140],B:[475,140],C:[300,170],D:[105,200],Gate:GATE};
+const R=[];
+const RK={H:"Professor & HOD",P:"Professor",A:"Associate Professor",S:"Assistant Professor"};
+const FAC={H:`Dr. Kavitha Sooda|kavithas.cse|Data Analytics, NLP
+Dr. Latha N.R.|latha.cse|Big Data, Cloud, AI/ML
+Dr. Selva Kumar S|selva.cse|Social Network Analysis, ML
+Dr. Shubha Rao V|shubha.ise|Sensor Networks, IoT
+Dr. Sreelatha R|sree.ise|WSN, Computer Networks`,
+P:`Dr. H S Guruprasad|guru.ise|Networks, Cloud
+Dr. Asha G R|asha.cse|AI, ML, Blockchain
+Dr. G Varaprasad|varaprasad.cse|MANET, WSN
+Dr. Jyothi S Nayak|jyothinayak.cse|ML, Computer Vision
+Dr. Kayarvizhy N|kayarvizhyn.cse|ML, Data Science
+Dr. M V Sudhamani|sudhamanimv.ise|Image Processing, CBIR
+Dr. P Jayarekha|jayarekha.ise|Networks, Cloud
+Dr. Radhika K R|rkr.ise|Biometrics, Cloud Security
+Dr. Rajeshwari B S|rajeshwari.cse|Cloud, Data Science
+Dr. Sheela S V|ssv.ise|Biometrics, HCI
+Dr. Umadevi V|umadevi.cse|Image Processing, Deep Learning
+Dr. Nandhini Vineeth|nandhiniv.cse|Vehicular Networks`,
+A:`Basavaraj Jakkali|jakkali.cse|System Architecture
+Dr. Roopashree S|roopashrees.cse|ML, Generative AI
+Dr. Amith Shekhar C|amithshekhar.cse|
+Dr. Anitha H M|anithahm.ise|Networks, Cloud, IoT
+Dr. Chandrakala G Raju|chandrakalagraju.ise|Cloud, Big Data
+Dr. K. Panimozhi|panimozhi.cse|WSN, IoT, Big Data
+Dr. K. R. Mamatha|krm.ise|Biometrics, Image Processing
+Dr. Namratha M|namratham.cse|Blockchain, Cryptology
+Dr. Naresh E|naresh.cse|Software Estimation, AI
+Dr. Raghavendra C K|raghavendrack.cse|Recommendation Systems, ML
+Dr. Seema Patil|seemapatil.cse|Data Mining, Cloud
+Dr. Shashikala|shashikala.cse|Cyber Security, IoT
+Dr. Shobha T|shobha.ise|Data Mining, AI
+Dr. Sowmya K S|sowmyaks.ise|Networking, Blockchain, IoT
+Dr. Swetha P C|swethapc.ise|ML, Image Processing
+Madhavi R.P.|madhavi.cse|Wireless Networks`,
+S:`Pallavi C V|pallavicv.cse|IoT Agriculture, ML
+Akshatha G|akshathag.cse|Cyber Security, DL
+Amith Pradhaan|amithpradhaan.cse|Generative AI, Medical Imaging
+Amruta|amruta.cse|Data Mining, Blockchain
+Amrutha Varshini A S|amruthav.cse|AI, ML, Gen AI
+Ananya S G|ananyasg.cse|Networks, Cloud, Cybersecurity
+Anita H K|anitahk.cse|AI, IoT, Neurocomputing
+Annapurna Nagosa Solanki|annapurans.cse|
+Antara Roy Choudhury|antararc.cse|Mobile Apps, IoT
+Anusha S|anusha.cse|AI/ML, Networks
+Anusha V|vanusha.cse|
+Arpitha|arpitha.ise|IoT, ML, Cloud
+Bhavana Ramesh Haleritti|bhavanarh.cse|ML, IoT
+Birajdar Priyanka Ashok|birajdarpriyanka.cse|Cloud, Serverless, IoT
+Chaitra SP|chaitrasp.cse|Computer Vision, Medical Imaging
+D Chaitra|chaitrad.cse|ML, DL
+Divyashree S|divyashrees.cse|Deep Learning, IoT
+Dr. Chaitra R|chaitrar.cse|Deep Learning, Gen AI
+Dr. Laxman Singh|laxmansingh.cse|Network Security
+Dr. Shwetha K S|shwethaks.cse|Big Data, ML
+Dr. A. Sarkunavathi|sarkunavathi.cse|Network Security, Cyber
+Dr. Adarsha Sagar H V|adarshasagar.cse|WSN, Gen AI, Full Stack
+Dr. Bhavani K|bhavanik.cse|Computer Vision, ML
+Dr. Priyanka Chandrashekhar Hiremath|priyankach.cse|AI/ML, Info Security
+Fouzia Anjum S|fouziaanjum.cse|AI, Cryptography
+Geetha N|geetha.cse|ML, AI
+Kanchana M Dixit|kanchanamd.cse|Networks, Blockchain, AI
+Leelavathi B|leelavathi.cse|AI/ML, IoT
+M Lakshmi Neelima|lakshmineelima.cse|ML, DL
+Mahalakshmi Manasa P|mahalakshmi.cse|ML in Healthcare
+Manasa M|manasam.cse|Image Processing, DL
+Manjula S|manjulas.ise|ML, Data Science, IoT
+Mayanka Gupta|mayankag.cse|AI, ML, DL
+Megavalli M|megavalli.cse|ML, IoT, Blockchain
+Megha J|meghaj.cse|Image Processing, Networks
+Mohan M|mohanm.cse|Algorithms, Data Structures
+Monisha G B|monishagb.cse|DL, Data Analytics
+Monisha H M|monishahm.ise|ML, Networks, IoT
+Mr. Prashant Koparde|prashantk.cse|ML, NLP
+Mrs. Rachana M S|rachanams.cse|Gen AI, LLM
+Ms. Ambuja K|ambuja.cse|Image Processing, AI
+Muthurani N H|muthuraninh.cse|Image Processing, DL
+Namitha S J|namithasj.cse|Networks, Mobile Apps
+Nanditha R M|nanditharm.cse|Cyber Security, Cloud
+Nishmitha K|nishmithak.cse|LLMs, RAG, NLP
+Pooja Ahuja S|pooja.cse|ML, LLM, Cybersecurity
+Pradeep Sadanand|pradeep.cse|Information Security
+Prameetha Pai|prameethapai.cse|Image Processing, Precision Agriculture
+Praveen N|praveen.cse|Computer Vision
+Prof. Swathi Sridharan|swathis.cse|IoT, Cyber Security
+Radhika A D|radhika.cse|Computer Vision
+Rajeshwari K|rajeshwarik.ise|Social Networks, Data Science
+Rajeshwari Madli|madlirajeshwari.cse|Vehicular Networks, MANET
+Ramya K M|ramyakm.cse|Cyber Security, IoT, Cloud
+Rashmi H|rashmi.cse|AI, Blockchain
+Rashmi K B|rashmikb.ise|NLP, ML
+Rashmi Paruti|rashmibp.cse|Data Science, Algorithms
+Rekha G S|rekhags.cse|Big Data, ML
+Rezni S|reznis.cse|Networks, WSN, ML
+Rohith Vaidya K|rohithv.cse|Network Security, DevOps
+Roopashree C S|roopashree.cse|Software Engineering, Blockchain
+S R Sheetal|sheetalsr.cse|
+Samhitha|samhitha.cse|AI, ML
+Sandhya A Kulkarni|sandhyaak.cse|NLP, Data Mining
+Sarala D V|saraladv.cse|DL, NLP, AI Security
+Saritha A N|saritha.cse|ML, Computer Vision
+Sheetal V A|sheetal.cse|IoT, ML, Cyber Security
+Shravya AR|shravya.cse|Computer Vision
+Shravya G Gowda|shravyag.cse|
+Shreevatsa D S|shreevatsads.cse|AI, Brain Signals, Cyber
+Shruthi K|shruthik.cse|AI, NLP, Agentic AI
+Shruti Hegdekar|shrutivh.cse|
+Sindhoor N|sindhoorn.cse|GenAI, Prompt Engineering
+Smrithi S|smrithis.cse|Multimodal DL, Vision
+Sneha P|snehap.cse|ML, DL
+Sneha S Bagalkot|snehasb.cse|Data Analytics, ML
+Sonika Sharma D|sonikasharma.cse|IoT, AI
+Sowmya T|sowmyat.cse|Cyber Security, IoT
+Sreevidya B S|sreevidyabs.ise|Image Processing, ML
+Srushti C S|srushtics.cse|Deep Learning, Bioinformatics
+Sunayana S|sunayanas.cse|DL, Image Processing
+Supreeth S|supreeth.cse|Computer Networks
+Surabhi S|surabhis.cse|ML, DL
+Surabhi S |ssurabhi.cse|Networks, IoT, DL
+Sushma D|sushma.cse|Quantum Cryptography, Big Data
+Syed Akram|syedakram.cse|Intrusion Detection
+Thejaswini D|thejaswinid.cse|Recommendation Systems, ML
+Vanishree|vanishree.cse|Cyber Security, AI/ML
+Vikranth B M|vikranth.cse|Data Science, Big Data
+Vishala G|vishalag.cse|Cloud, XAI, Analytics`};
+for(const k in FAC)FAC[k].trim().split("\n").forEach(l=>{const[n,m,ri]=l.split("|");const i=R.length,fq=1+Math.floor(i/34);R.push({b:"A",f:fq,r:m,rm:"A-"+fq+String(i%34+1).padStart(2,"0"),t:"Staffroom",n:n.trim(),d:"CSE · "+RK[k],e:m+"@bmsce.ac.in",h:"",ri:ri||"",staff:true})});
+const LOC=(()=>{try{return JSON.parse(localStorage.getItem("cn_loc")||"{}")}catch(e){return{}}})();
+const loc=x=>x.b?`Room ${x.staff?x.rm:x.r} · ${B[x.b]} · ${FL(x.f)}`:"Staffroom not assigned yet";
+function apply(){R.forEach(x=>{if(x.staff&&LOC[x.r]){[x.b,x.f,x.rm]=LOC[x.r]}})}
+const TY=["All"];
+let ty="All",blk="",fl="",sel=null,route=null,fav=[];
+try{fav=JSON.parse(localStorage.getItem("cn_fav")||"[]")}catch(e){}
+const $=id=>document.getElementById(id),FL=f=>f?["","1st","2nd","3rd"][f]+" floor":"Ground floor";
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function saveFav(){try{localStorage.setItem("cn_fav",JSON.stringify(fav))}catch(e){}}
+function stats(){$("stats").innerHTML=[[Object.keys(B).length,"Blocks"],[R.length,"Rooms"],[R.filter(x=>x.t=="Staffroom").length,"Faculty"],[fav.length,"Favourites"]].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("")}
+function map(){
+ let s=`<rect x="0" y="0" width="600" height="340" fill="none"/><path d="M300 320V250M300 250H125V140M300 250H475V140M300 250V250M105 200V250H125" stroke="var(--bd)" stroke-width="10" fill="none" stroke-linecap="round"/>`;
+ if(route)s+=`<polyline class="path" points="${route.map(p=>p.join(",")).join(" ")}"/>`;
+ for(const[k,[x,y,w,h]]of Object.entries(BOX))s+=`<rect class="bk ${k==blk?"on":""} ${sel&&sel.b==k?"hl":""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12" data-b="${k}"/><text class="lb" x="${x+w/2}" y="${y+h/2}" text-anchor="middle">${k} · ${B[k].split(" ")[0]}</text><text class="lb2" x="${x+w/2}" y="${y+h/2+18}" text-anchor="middle">${R.filter(r=>r.b==k).length} rooms</text>`;
+ s+=`<circle cx="300" cy="320" r="9" fill="var(--ac2)"/><text class="lb2" x="318" y="324">Main Gate</text>`;
+ $("map").innerHTML=s;
+ $("map").querySelectorAll(".bk").forEach(e=>e.onclick=()=>{blk=blk==e.dataset.b?"":e.dataset.b;draw()});
+}
+function draw(){
+ $("chips").innerHTML=TY.map(x=>`<button class="chip ${x==ty?"on":""}" data-t="${x}">${x}</button>`).join("")+`<button class="chip ${ty=="★"?"on":""}" data-t="★">★ Favourites</button>`;
+ $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{ty=e.dataset.t;draw()});
+ const s=$("q").value.trim().toLowerCase();
+ const L=R.filter(x=>(!blk||x.b==blk)&&(fl===""||x.f==fl)&&(ty=="All"||(ty=="★"?fav.includes(x.r):ty=="Other"?!["Classroom","Staffroom","Lab"].includes(x.t):x.t==ty))&&`${x.r} ${x.n} ${x.d} ${x.t} ${B[x.b]||""} ${x.ri||""}`.toLowerCase().includes(s));
+ const hl=t=>s?t.replace(new RegExp("("+esc(s)+")","gi"),"<mark>$1</mark>"):t;
+ $("out").innerHTML=(blk?`<p class="m">Showing ${B[blk]} · tap the block again to clear</p>`:`<p class="m">${L.length} result${L.length==1?"":"s"}</p>`)+(L.length?L.map(x=>`<div class="card" data-r="${x.r}"><div><h3>${hl(x.n)}</h3><span class="tag">${x.t}</span><span class="m">${loc(x)} · ${hl(x.d)}${x.ri?" · "+hl(x.ri):""}</span></div><button class="star ${fav.includes(x.r)?"on":""}" data-s="${x.r}" aria-label="Favourite">${fav.includes(x.r)?"★":"☆"}</button></div>`).join(""):"<p class='s'>No matches. Try a different word or clear filters.</p>");
+ $("out").querySelectorAll(".card").forEach(e=>e.onclick=ev=>{if(ev.target.dataset.s){tog(ev.target.dataset.s);return}open(e.dataset.r)});
+ map();stats();
+}
+function tog(r){fav=fav.includes(r)?fav.filter(x=>x!=r):[...fav,r];saveFav();draw()}
+function dirs(room,from){
+ const to=ENT[room.b],a=ENT[from],m=p=>Math.round(Math.hypot(p[0]-a[0],p[1]-a[1])*.7);
+ const st=[],name=from=="Gate"?"the Main Gate":B[from];
+ route=from==room.b?null:[a,from=="Gate"?[300,250]:[a[0],250],[to[0],250],to];
+ if(from==room.b)st.push(`You are already in ${B[room.b]}.`);
+ else st.push(`Start at ${name} and follow the main path toward ${B[room.b]} (about ${m(to)} m, ~${Math.max(1,Math.round(m(to)/80))} min walk).`);
+ st.push(`Enter ${B[room.b]} at the front entrance.`);
+ st.push(room.f?`Take the stairs or lift to the ${FL(room.f)}.`:"Stay on the ground floor.");
+ st.push(`Room ${room.r} is on the ${parseInt(room.r.split("-")[1])%2?"left":"right"} side of the corridor.`);
+ return st;
+}
+function open(r,from="Gate"){
+ sel=R.find(x=>x.r==r);const st=sel.b?dirs({...sel,r:sel.staff?sel.rm:sel.r},from):[];
+ $("sheet").innerHTML=`<h2>${sel.n}</h2><p class="m"><span class="tag">${sel.t}</span>${loc(sel)} · ${sel.d}</p>${sel.ri?`<p class="m">Research: ${sel.ri}</p>`:""}
+ ${sel.e?`<p>📧 <a href="mailto:${sel.e}">${sel.e}</a></p>`:""}
+ <div class="row"><label>Directions from</label><select id="from">${Object.keys(ENT).map(k=>`<option value="${k}" ${k==from?"selected":""}>${k=="Gate"?"Main Gate":B[k]}</option>`).join("")}</select></div>
+ ${sel.b?`<ol class="steps">${st.map(x=>`<li>${x}</li>`).join("")}</ol>`:`<p class="m">The official page doesn’t publish staffroom locations. Assign one below to get directions.</p>`}${sel.staff?`<div class="row"><select id="ab">${Object.keys(B).map(k=>`<option value="${k}" ${k==sel.b?"selected":""}>${k} · ${B[k]}</option>`).join("")}</select><select id="af">${[0,1,2,3].map(f=>`<option value="${f}" ${f==sel.f?"selected":""}>${FL(f)}</option>`).join("")}</select><input id="ar" placeholder="Room no." value="${sel.rm||""}" style="width:110px"><button class="ic" id="sv">Save staffroom</button></div>`:""}
+ <div class="row"><button class="pri" id="cl">Close</button><button class="ic" id="fv">${fav.includes(sel.r)?"★ Saved":"☆ Save"}</button></div>`;
+ $("det").classList.add("show");map();
+ $("from").onchange=e=>open(r,e.target.value);
+ $("cl").onclick=close;if($("sv"))$("sv").onclick=()=>{LOC[r]=[$("ab").value,+$("af").value,$("ar").value||"—"];try{localStorage.setItem("cn_loc",JSON.stringify(LOC))}catch(e){}fetch("/api/locations/"+encodeURIComponent(r),{method:"PUT",headers:{"Content-Type":"application/json","X-Admin-Key":KEY()||""},body:JSON.stringify(LOC[r])}).then(x=>{if(x.status==401){const k=prompt("Admin key needed to save for everyone. Enter it, then press Save again:");if(k){try{sessionStorage.setItem("cn_key",k)}catch(e){}}}}).catch(()=>{});apply();draw();open(r,from)};$("fv").onclick=()=>{tog(r);open(r,from)};
+}
+function close(){$("det").classList.remove("show");route=null;sel=null;map()}
+$("det").onclick=e=>{if(e.target.id=="det")close()};
+$("q").oninput=draw;
+$("fl").innerHTML=`<option value="">All floors</option>`+[0,1,2,3].map(f=>`<option value="${f}">${FL(f)}</option>`).join("");
+$("fl").onchange=e=>{fl=e.target.value;draw()};
+$("th").onclick=()=>{const d=document.documentElement,dk=d.dataset.theme?d.dataset.theme=="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.dataset.theme=dk?"light":"dark"};
+document.onkeydown=e=>{if(e.key=="/"&&document.activeElement.id!="q"){e.preventDefault();$("q").focus()}if(e.key=="Escape")close()};
+apply();draw();
+const KEY=()=>{try{return sessionStorage.getItem("cn_key")}catch(e){return null}};
+fetch("/api/locations").then(r=>r.ok?r.json():{}).then(j=>{Object.assign(LOC,j);apply();draw()}).catch(()=>{});
+</script></main></body></html>
