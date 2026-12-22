@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: campus-navigator
-    runtime: docker
-    plan: free
-    healthCheckPath: /api/health
-    envVars:
-      - key: ADMIN_KEY
-        generateValue: true
